@@ -1,4 +1,5 @@
-{ "exclude": [
+{ "include": ["src"],
+  "exclude": [
     "./tests",
     "./node_modules",
     "./dist"

@@ -11,3 +11,27 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model User {
+  id Int @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  email String @unique
+  name String 
+  passwordHash String
+  movies Movie[]
+}
+
+model Movie {
+  id Int @id @default(autoincrement())
+  title String 
+  director String
+  releaseYear Int
+  genre String
+  description String? 
+  watched Boolean @default(false)
+  rating Float?
+  createdAt DateTime @default(now())
+
+  userID Int
+  user User @relation(fields: [userID], references: [id], onDelete: Cascade)
+}
