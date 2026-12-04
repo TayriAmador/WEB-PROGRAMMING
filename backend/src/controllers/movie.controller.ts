@@ -124,7 +124,6 @@ export async function addMovie(req: Request, res: Response) {
     if (!userId) {
       return res.status(401).json({ message: 'Authentication required' });
     }
-console.log('BODY:', req.body, 'FILE:', req.file, 'CONTENT-TYPE:', req.headers['content-type']);
     const { title, director, releaseYear, genre, description, watched, rating } = req.body ?? {};
 
     const parsedYear = Number(releaseYear);
