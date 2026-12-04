@@ -30,8 +30,10 @@ model Movie {
   description String? 
   watched Boolean @default(false)
   rating Float?
+  imageUrl String?
   createdAt DateTime @default(now())
-
+  updatedAt   DateTime @updatedAt
+  
   userID Int
   user User @relation(fields: [userID], references: [id], onDelete: Cascade)
 }

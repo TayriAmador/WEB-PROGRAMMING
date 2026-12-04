@@ -1,0 +1,4 @@
+CREATE SCHEMA IF NOT EXISTS sessions;
+
+ALTER TABLE IF EXISTS public.session
+SET SCHEMA sessions;
