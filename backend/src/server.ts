@@ -4,6 +4,8 @@ import authRoutes from './routes/auth.routes.js';
 import movieRoutes from './routes/movie.routes.js';
 import cors from 'cors';
 import path from 'path'
+import swaggerUi from 'swagger-ui-express';
+import { swaggerSpec } from './config/swagger.js';
 
 const app = express();
 
@@ -22,6 +24,7 @@ app.use(sessionMiddleware);
 app.use('/auth', authRoutes);
 app.use('/movies', movieRoutes);
 app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.get('/', (_req, res) => {
   res.json({
