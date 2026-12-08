@@ -103,7 +103,10 @@ describe('Movie service', () => {
               },
             },
           ],
-          genre: 'Sci-Fi',
+          genre: {
+            contains: 'Sci-Fi',
+            mode: 'insensitive',
+          },
           watched: true,
         },
         orderBy: { title: 'asc' },
