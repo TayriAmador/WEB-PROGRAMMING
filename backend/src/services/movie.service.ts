@@ -33,13 +33,13 @@ function buildMovieFilters(userId: number, options: GetMoviesOptions): Prisma.Mo
         { director: { contains: search, mode: 'insensitive' } },
       ],
     }),
-    ...(genre && { genre }),
+    ...(genre && { genre: { contains: genre, mode: 'insensitive' } }),
     ...(watched !== undefined && { watched }),
   };
 }
 
 export async function getUserMovies(userId: number, options: GetMoviesOptions = {}) {
-  const { page = 1, limit = 6, sortBy = 'createdAt', order = 'desc' } = options;
+  const { page = 1, limit = 8, sortBy = 'createdAt', order = 'desc' } = options;
 
   const where = buildMovieFilters(userId, options);
 

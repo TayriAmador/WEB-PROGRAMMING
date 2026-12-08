@@ -26,6 +26,25 @@ const emptyForm: MovieInput = {
   watched: false,
 };
 
+const GENRES = [
+  'Action',
+  'Adventure',
+  'Comedy',
+  'Crime',
+  'Drama',
+  'Horror',
+  'Romance',
+  'Sci-Fi',
+  'Thriller',
+  'Animation',
+  'Other',
+];
+
+function formatRating(rating: number | null) {
+  if (rating === null) return '—';
+  return rating === 10 ? '10' : rating.toFixed(1);
+}
+
 function Movies({ user, onLogout }: MoviesProps) {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [form, setForm] = useState<MovieInput>(emptyForm);
@@ -58,6 +77,8 @@ function Movies({ user, onLogout }: MoviesProps) {
   const [genreFilter, setGenreFilter] = useState('');
   const [watchedFilter, setWatchedFilter] = useState('');
 
+  const isFirstRender = useRef(true);
+
   async function loadMovies(nextFilters: MovieFilters = filters) {
     try {
       setLoading(true);
@@ -66,8 +87,8 @@ function Movies({ user, onLogout }: MoviesProps) {
       setMovies(result.movies);
       setPagination(result.pagination);
       setFilters(nextFilters);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Could not load movies');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load movies');
     } finally {
       setLoading(false);
     }
@@ -87,9 +108,9 @@ function Movies({ user, onLogout }: MoviesProps) {
         if (cancelled) return;
         setMovies(result.movies);
         setPagination(result.pagination);
-      } catch (error) {
+      } catch (err) {
         if (cancelled) return;
-        setError(error instanceof Error ? error.message : 'Could not load movies');
+        setError(err instanceof Error ? err.message : 'Could not load movies');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -101,36 +122,39 @@ function Movies({ user, onLogout }: MoviesProps) {
     };
   }, []);
 
-  function applyFilters() {
-    loadMovies({
-      page: 1,
-      limit: 6,
-      search: searchInput.trim(),
-      genre: genreFilter,
-      watched: watchedFilter || undefined,
-      sortBy: filters.sortBy ?? 'createdAt',
-      order: filters.order ?? 'desc',
-    });
-  }
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      void loadMovies({
+        page: 1,
+        limit: 6,
+        search: searchInput.trim(),
+        genre: genreFilter,
+        watched: watchedFilter || undefined,
+        sortBy: filters.sortBy ?? 'createdAt',
+        order: filters.order ?? 'desc',
+      });
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [searchInput, genreFilter, watchedFilter]);
 
   function clearFilters() {
     setSearchInput('');
     setGenreFilter('');
     setWatchedFilter('');
-    loadMovies({
-      page: 1,
-      limit: 6,
-      sortBy: 'createdAt',
-      order: 'desc',
-    });
   }
 
   function changePage(newPage: number) {
-    loadMovies({ ...filters, page: newPage });
+    void loadMovies({ ...filters, page: newPage });
   }
 
   function changeSorting(sortBy: 'title' | 'releaseYear' | 'createdAt', order: 'asc' | 'desc') {
-    loadMovies({ ...filters, page: 1, sortBy, order });
+    void loadMovies({ ...filters, page: 1, sortBy, order });
   }
 
   function handleChange(
@@ -174,7 +198,7 @@ function Movies({ user, onLogout }: MoviesProps) {
       title: movie.title,
       director: movie.director,
       releaseYear: movie.releaseYear,
-      genre: movie.genre,
+      genre: GENRES.includes(movie.genre) ? movie.genre : 'Other',
       description: movie.description ?? '',
       watched: movie.watched,
       rating: movie.rating ?? undefined,
@@ -224,8 +248,8 @@ function Movies({ user, onLogout }: MoviesProps) {
       setShowForm(false);
 
       await loadMovies({ ...filters, page: 1 });
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Something went wrong');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setSaving(false);
     }
@@ -250,8 +274,8 @@ function Movies({ user, onLogout }: MoviesProps) {
         ...filters,
         page: Math.min(pagination.page, lastPage),
       });
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Could not delete movie');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete movie');
     }
   }
 
@@ -261,13 +285,15 @@ function Movies({ user, onLogout }: MoviesProps) {
     <div className="app-container">
       <header className="navbar">
         <div className="navbar-inner">
+          <div className="navbar-spacer" />
+
           <Link to="/" className="brand">
-            MoviesBox
+            MOVIES<span>BOX</span>
           </Link>
 
           <div className="user-menu">
-            <span>{user.name}</span>
-            <button className="btn btn-secondary" onClick={onLogout}>
+            <span className="user-name">{user.name}</span>
+            <button type="button" className="nav-signout" onClick={onLogout}>
               Sign out
             </button>
           </div>
@@ -276,19 +302,103 @@ function Movies({ user, onLogout }: MoviesProps) {
 
       <main className="main-content">
         <div className="page-header">
-          <div>
+          <div className="page-heading">
             <h1>Collection</h1>
-            <p className="page-count">
+            <span className="page-count">
               {pagination.total} {pagination.total === 1 ? 'film' : 'films'}
-            </p>
+            </span>
           </div>
 
-          {!showForm && (
-            <button type="button" className="btn btn-primary" onClick={openNewForm}>
-              + Add movie
-            </button>
-          )}
+          <div className="header-search">
+            <input
+              type="text"
+              placeholder="Search title or director..."
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+            />
+          </div>
         </div>
+
+        <section className="toolbar" aria-label="Filter and sort movies">
+          <div className="toolbar-left">
+            <div className="status-tabs" role="tablist" aria-label="Filter by status">
+              <button
+                type="button"
+                className={`tab-btn ${watchedFilter === '' ? 'active' : ''}`}
+                onClick={() => setWatchedFilter('')}
+              >
+                All
+              </button>
+              <span className="tab-dot">&middot;</span>
+              <button
+                type="button"
+                className={`tab-btn ${watchedFilter === 'true' ? 'active' : ''}`}
+                onClick={() => setWatchedFilter('true')}
+              >
+                Watched
+              </button>
+              <span className="tab-dot">&middot;</span>
+              <button
+                type="button"
+                className={`tab-btn ${watchedFilter === 'false' ? 'active' : ''}`}
+                onClick={() => setWatchedFilter('false')}
+              >
+                Watchlist
+              </button>
+            </div>
+
+            <span className="tab-dot">&middot;</span>
+
+            <select
+              className="inline-select"
+              aria-label="Filter by genre"
+              value={genreFilter}
+              onChange={(event) => setGenreFilter(event.target.value)}
+            >
+              <option value="">Genres</option>
+              {GENRES.map((genre) => (
+                <option key={genre} value={genre}>
+                  {genre}
+                </option>
+              ))}
+            </select>
+
+            <span className="tab-dot">&middot;</span>
+
+            <label className="sort-control">
+              <span>Sort:</span>
+              <select
+                className="inline-select"
+                aria-label="Sort movies"
+                value={`${filters.sortBy ?? 'createdAt'}:${filters.order ?? 'desc'}`}
+                onChange={(event) => {
+                  const [sortBy, order] = event.target.value.split(':') as [
+                    'title' | 'releaseYear' | 'createdAt',
+                    'asc' | 'desc',
+                  ];
+                  changeSorting(sortBy, order);
+                }}
+              >
+                <option value="createdAt:desc">Recently added</option>
+                <option value="createdAt:asc">Oldest added</option>
+                <option value="title:asc">Title (A–Z)</option>
+                <option value="title:desc">Title (Z–A)</option>
+                <option value="releaseYear:desc">Year (newest)</option>
+                <option value="releaseYear:asc">Year (oldest)</option>
+              </select>
+            </label>
+
+            {hasActiveFilters && (
+              <button type="button" className="reset-link" onClick={clearFilters}>
+                Reset
+              </button>
+            )}
+          </div>
+
+          <button type="button" className="add-movie-btn" onClick={openNewForm}>
+            + Add movie
+          </button>
+        </section>
 
         {error && <p className="message error-message">{error}</p>}
         {success && <p className="message success-message">{success}</p>}
@@ -344,14 +454,22 @@ function Movies({ user, onLogout }: MoviesProps) {
 
                 <div>
                   <label htmlFor="genre">Genre</label>
-                  <input
+                  <select
                     id="genre"
                     name="genre"
                     value={form.genre}
                     onChange={handleChange}
-                    placeholder="Drama, Sci-Fi..."
                     required
-                  />
+                  >
+                    <option value="" disabled>
+                      Select a genre
+                    </option>
+                    {GENRES.map((genre) => (
+                      <option key={genre} value={genre}>
+                        {genre}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
@@ -418,78 +536,6 @@ function Movies({ user, onLogout }: MoviesProps) {
           </section>
         )}
 
-        <section className="toolbar" aria-label="Filter and sort movies">
-          <div className="toolbar-search">
-            <input
-              type="text"
-              placeholder="Search title or director..."
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') applyFilters();
-              }}
-            />
-          </div>
-
-          <div className="toolbar-select">
-            <select value={genreFilter} onChange={(event) => setGenreFilter(event.target.value)}>
-              <option value="">All genres</option>
-              <option value="Action">Action</option>
-              <option value="Adventure">Adventure</option>
-              <option value="Comedy">Comedy</option>
-              <option value="Drama">Drama</option>
-              <option value="Horror">Horror</option>
-              <option value="Romance">Romance</option>
-              <option value="Sci-Fi">Sci-Fi</option>
-              <option value="Thriller">Thriller</option>
-              <option value="Animation">Animation</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
-
-          <div className="toolbar-select">
-            <select
-              value={watchedFilter}
-              onChange={(event) => setWatchedFilter(event.target.value)}
-            >
-              <option value="">All statuses</option>
-              <option value="true">Watched</option>
-              <option value="false">Watchlist</option>
-            </select>
-          </div>
-
-          <div className="toolbar-select">
-            <select
-              value={`${filters.sortBy ?? 'createdAt'}:${filters.order ?? 'desc'}`}
-              onChange={(event) => {
-                const [sortBy, order] = event.target.value.split(':') as [
-                  'title' | 'releaseYear' | 'createdAt',
-                  'asc' | 'desc',
-                ];
-                changeSorting(sortBy, order);
-              }}
-            >
-              <option value="createdAt:desc">Recently added</option>
-              <option value="createdAt:asc">Oldest added</option>
-              <option value="title:asc">Title (A–Z)</option>
-              <option value="title:desc">Title (Z–A)</option>
-              <option value="releaseYear:desc">Year (newest)</option>
-              <option value="releaseYear:asc">Year (oldest)</option>
-            </select>
-          </div>
-
-          <div className="toolbar-actions">
-            <button type="button" className="btn btn-secondary" onClick={applyFilters}>
-              Filter
-            </button>
-            {hasActiveFilters && (
-              <button type="button" className="btn btn-ghost" onClick={clearFilters}>
-                Reset
-              </button>
-            )}
-          </div>
-        </section>
-
         {loading ? (
           <p className="loading-text">Loading collection...</p>
         ) : movies.length === 0 ? (
@@ -505,50 +551,70 @@ function Movies({ user, onLogout }: MoviesProps) {
           <div className="movie-grid">
             {movies.map((movie) => (
               <article className="movie-card" key={movie.id}>
-                {movie.imageUrl && (
-                  <img
-                    src={getImageUrl(movie.imageUrl) ?? ''}
-                    alt={`${movie.title} poster`}
-                    className="movie-card-poster"
-                  />
-                )}
-
-                <div className="movie-card-meta">
-                  <span>{movie.genre}</span>
-                  <span className={`status-badge ${movie.watched ? 'watched' : 'pending'}`}>
-                    {movie.watched ? 'Watched' : 'Watchlist'}
-                  </span>
+                <div className="movie-poster-wrap">
+                  {movie.imageUrl ? (
+                    <img
+                      src={getImageUrl(movie.imageUrl) ?? ''}
+                      alt={`${movie.title} poster`}
+                      className="movie-card-poster"
+                    />
+                  ) : (
+                    <div className="movie-poster-placeholder">NO POSTER</div>
+                  )}
                 </div>
 
-                <h2 className="movie-title">
-                  <Link to={`/movies/${movie.id}`}>{movie.title}</Link>
-                </h2>
+                <div className="movie-card-body">
+                  <div className="movie-card-top">
+                    <div className="movie-card-info">
+                      <div className="movie-card-meta">
+                        <span>{movie.genre}</span>
+                        <span className="meta-dash">&mdash;</span>
+                        <span className={`meta-status ${movie.watched ? 'watched' : 'pending'}`}>
+                          {movie.watched ? 'Watched' : 'Watchlist'}
+                        </span>
+                      </div>
 
-                <p className="movie-byline">
-                  {movie.director} &middot; {movie.releaseYear}
-                </p>
+                      <h2 className="movie-title">
+                        <Link to={`/movies/${movie.id}`}>{movie.title}</Link>
+                      </h2>
 
-                {movie.description && <p className="movie-description">{movie.description}</p>}
+                      <p className="movie-byline">
+                        {movie.director} &middot; {movie.releaseYear}
+                      </p>
 
-                <div className="movie-card-footer">
-                  <span className={`movie-rating ${movie.rating === null ? 'unrated' : ''}`}>
-                    {movie.rating !== null ? `${movie.rating} / 10` : 'Unrated'}
-                  </span>
+                      {movie.description && (
+                        <p className="movie-description">{movie.description}</p>
+                      )}
+                    </div>
+
+                    <div
+                      className={`movie-rating ${
+                        movie.rating === null
+                          ? 'unrated'
+                          : movie.rating >= 8.5
+                            ? 'rating-high'
+                            : 'rating-mid'
+                      }`}
+                      title={movie.rating !== null ? `${movie.rating} / 10` : 'Unrated'}
+                    >
+                      {formatRating(movie.rating)}
+                    </div>
+                  </div>
 
                   <div className="card-actions">
-                    <Link to={`/movies/${movie.id}`} className="btn btn-ghost">
+                    <Link to={`/movies/${movie.id}`} className="action-link">
                       Details
                     </Link>
                     <button
                       type="button"
-                      className="btn btn-ghost"
+                      className="action-link"
                       onClick={() => startEditing(movie)}
                     >
                       Edit
                     </button>
                     <button
                       type="button"
-                      className="btn btn-danger-ghost"
+                      className="action-link action-delete"
                       onClick={() => handleDelete(movie.id)}
                     >
                       Delete
